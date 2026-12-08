@@ -1,8 +1,49 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import React from 'react';
+import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { ScenePreset, Property } from '@/types';
+
+interface ErrorBoundaryProps {
+  children: ReactNode;
+  fallbackLabel?: string;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+class CanvasErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('3D Canvas fallback triggered:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex h-full w-full flex-col items-center justify-center bg-[#060913] p-6 text-center text-slate-300">
+          <p className="font-mono text-xs uppercase tracking-widest text-amber-400">
+            3D Viewport Fallback Mode
+          </p>
+          <p className="mt-2 max-w-md text-xs text-slate-400">
+            {this.props.fallbackLabel ||
+              'Interactive WebGL scene could not initialize on this device/browser.'}
+          </p>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function GlassCanvasSkeleton({ label = 'Initializing Spatial 3D Stage...' }: { label?: string }) {
   return (
@@ -27,7 +68,11 @@ const DynamicInspectorScene = dynamic(() => import('./PropertyInspectorScene'), 
 });
 
 export function SafeHeroCanvas({ preset }: { preset: ScenePreset }) {
-  return <DynamicHeroScene preset={preset} />;
+  return (
+    <CanvasErrorBoundary fallbackLabel="Architectural hero 3D preview is unavailable in this session.">
+      <DynamicHeroScene preset={preset} />
+    </CanvasErrorBoundary>
+  );
 }
 
 export function SafeInspectorCanvas(props: {
@@ -38,5 +83,9 @@ export function SafeInspectorCanvas(props: {
   lightingMode: 'twilight' | 'day';
   wireframeOverlay: boolean;
 }) {
-  return <DynamicInspectorScene {...props} />;
+  return (
+    <CanvasErrorBoundary fallbackLabel="3D property inspector is unavailable in this session.">
+      <DynamicInspectorScene {...props} />
+    </CanvasErrorBoundary>
+  );
 }
